@@ -1,13 +1,14 @@
 /* Offline support for hosted HTTPS deployments and installed PWAs.
    On plain HTTP LAN access Safari does not expose service workers, so the
    app still works online via localStorage. */
-const CACHE = 'probability-quiz-v1';
+const CACHE = 'probability-quiz-v2';
 const SHELL = [
   './',
   './index.html',
   './styles.css',
   './app.js',
   './data/questions.js',
+  './data/fills.js',
   './manifest.webmanifest',
   './assets/icons/apple-touch-icon.png',
   './assets/icons/icon-192.png',

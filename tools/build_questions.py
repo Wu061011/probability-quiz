@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """校验 questions_data.py 并生成 data/questions.js"""
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -9,6 +10,7 @@ BASE = HERE.parent
 sys.path.insert(0, str(HERE))
 
 from questions_data import QUESTIONS  # noqa: E402
+from fill_data import FILLS  # noqa: E402
 
 OUT = BASE / "data"
 OUT.mkdir(parents=True, exist_ok=True)
@@ -43,8 +45,51 @@ def validate():
     return errors
 
 
+def _norm(s):
+    """与 app.js 的 norm() 同规则：全角转半角、去空白、转小写。"""
+    out = []
+    for ch in str(s):
+        code = ord(ch)
+        if code == 0x3000:
+            code = 0x20
+        elif 0xFF01 <= code <= 0xFF5E:
+            code -= 0xFEE0
+        out.append(chr(code))
+    return "".join(out).replace(" ", "").lower()
+
+
+def validate_fills():
+    errors = []
+    seen = set()
+    for i, q in enumerate(FILLS, start=1):
+        tag = f"[填空 #{i}] {q.get('chapter','?')}/{q.get('section','?')} 第{q.get('no','?')}题"
+        for key in ("chapter", "section", "no", "page", "stem", "blanks", "explain"):
+            if key not in q:
+                errors.append(f"{tag}: 缺字段 {key}")
+        blanks = q.get("blanks", [])
+        if not blanks:
+            errors.append(f"{tag}: 没有空")
+        # 占位符数量与 blanks 数一致
+        ph = sorted(int(m) for m in re.findall(r"\[\[(\d+)\]\]", q.get("stem", "")))
+        if ph != list(range(1, len(blanks) + 1)):
+            errors.append(f"{tag}: 占位符 {ph} 与空数 {len(blanks)} 不匹配")
+        for j, b in enumerate(blanks, start=1):
+            if not b.get("accept"):
+                errors.append(f"{tag}: 第 {j} 空没有 accept")
+            if not b.get("display"):
+                errors.append(f"{tag}: 第 {j} 空没有 display")
+            acc = {_norm(x) for x in b.get("accept", [])}
+            if b.get("display") and _norm(b["display"]) not in acc:
+                errors.append(f"{tag}: 第 {j} 空 display 归一化后不在 accept 里")
+        key = (q.get("chapter"), q.get("section"), q.get("no"))
+        if key in seen:
+            errors.append(f"{tag}: (章,节,题号) 重复 {key}")
+        seen.add(key)
+    return errors
+
+
 def build():
-    errors = validate()
+    errors = validate() + validate_fills()
     if errors:
         print("校验失败：")
         for e in errors:
@@ -98,7 +143,35 @@ def build():
         n = sum(1 for q in items if q["chapter"] == ch)
         print(f"  {ch}: {n} 题")
     print(f"写入 {OUT / 'questions.js'}")
+
+    build_fills()
     return 0
+
+
+def build_fills():
+    fitems = []
+    for idx, q in enumerate(FILLS, start=1):
+        fitems.append({
+            "id": idx,
+            "chapter": q["chapter"],
+            "section": q["section"],
+            "no": q["no"],
+            "page": q["page"],
+            "type": "fill",
+            "stem": q["stem"],
+            "blanks": [{"accept": b["accept"], "display": b["display"]} for b in q["blanks"]],
+            "explain": q["explain"],
+        })
+    fmeta = {
+        "count": len(fitems),
+        "blanks": sum(len(q["blanks"]) for q in fitems),
+        "sections": [{"chapter": q["chapter"], "section": q["section"]} for q in fitems],
+    }
+    out = "/* 由 tools/build_questions.py 自动生成，勿手改；改题库请改 tools/fill_data.py */\n"
+    out += "window.FILL_META = " + json.dumps(fmeta, ensure_ascii=False, indent=2) + ";\n"
+    out += "window.FILLS = " + json.dumps(fitems, ensure_ascii=False, indent=2) + ";\n"
+    (OUT / "fills.js").write_text(out, encoding="utf-8")
+    print(f"填空题 {len(fitems)} 道 / 共 {fmeta['blanks']} 个空 → {OUT / 'fills.js'}")
 
 
 if __name__ == "__main__":
