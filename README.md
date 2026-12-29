@@ -54,6 +54,8 @@ tools/fill_data.py      填空题源文件（题干用 [[1]] [[2]] 标空位）
 tools/build_questions.py 校验 + 生成两个题库文件
 tools/verify_data.js    题库结构与标记白名单校验（含填空占位符一致性）
 tools/test_logic.js     app.js 逻辑自测（纯 Node，含填空判分与迁移）
+tools/dedupe_photos.js  40 张学习通截图 ↔ 题库查重（照片 → 章/节/题号 → 答案比对）
+tools/check_fix.js      复核填空第 6 题（分布律表 A/B）
 tools/make_icons.py     生成图标
 tools/build_precache.py 生成 precache.json
 server.py               本地/局域网服务器（带二维码页）
@@ -78,3 +80,5 @@ node --check app.js && node --check sw.js && python3 -m py_compile server.py
 - 文本里 `<u>…</u>` 表示**上划线**（对立事件），`<sup>/<sub>` 为上下标；`rich()` 只放行这几个标签，其余一律转义。
 - 第五章第三节第 4 题（分位点关系）作业册原印的 C 项 `t_α(n) = 1 − t_{1−α}(n)` 应为 `−t_{1−α}(n)`，解析里已注明，答案取 B。
 - localStorage 键仍是 `probability-quiz-v1`（值里 `version: 2`）。老版本的选择题进度会自动迁移到 `choice-*` 桶，不会丢。
+- 2026-12-29：用户传的 40 张学习通截图（IMG_0628–0667）逐张查重后**全部与题库重复**（35 选择 + 5 填空），
+  按“有重复就去重”未新增任何题目；顺带修正了填空第 6 题（分布律表 A/B）答案：**A = 0.4，B = 0.1**。
